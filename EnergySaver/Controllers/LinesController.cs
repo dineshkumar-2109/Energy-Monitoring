@@ -1,41 +1,38 @@
-﻿using EnergySaver.Models;
+using EnergySaver.Authorization;
+using EnergySaver.Dtos;
 using EnergySaver.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnergySaver.Controllers
 {
+    // Production lines. Admins see every line, Managers only their own.
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/lines")]
+    [Authorize(Policy = Policies.AdminOrManager)]
     public class LinesController : ControllerBase
     {
-        private readonly ILineService _service;
+        private readonly IConsumptionService _consumption;
+        private readonly IAlertService _alerts;
 
-        public LinesController(ILineService service)
+        public LinesController(IConsumptionService consumption, IAlertService alerts)
         {
-            _service = service;
+            _consumption = consumption;
+            _alerts = alerts;
         }
 
-        [HttpGet("consumption/daily")]
-        public async Task<IActionResult> GetDailyConsumption()
-        {
-            var result = await _service.GetDailyConsumptionAsync();
-            return Ok(result);
-        }
+        // Lines with today's consumption, peak hour and open alerts.
+        [HttpGet]
+        public async Task<ActionResult<IReadOnlyList<LineSummaryDto>>> GetLines() =>
+            Ok(await _consumption.GetLineSummariesAsync(User));
 
-        [HttpGet("consumption/thisweek")]
-        public async Task<IActionResult> GetThisWeekConsumption()
-        {
-            var result = await _service.GetThisWeekConsumptionAsync();
-            return Ok(result);
-        }
+        // Consumption of a line and its meters. Defaults to today (UTC) when no range is given.
+        [HttpGet("{lineId:int}/consumption")]
+        public async Task<ActionResult<LineConsumptionDto>> GetConsumption(int lineId, [FromQuery] DateTime? from, [FromQuery] DateTime? to) =>
+            Ok(await _consumption.GetLineConsumptionAsync(User, lineId, from, to));
 
-        [HttpGet("consumption/thismonth")]
-        public async Task<IActionResult> GetThisMonthConsumption()
-        {
-            var result = await _service.GetThisMonthConsumptionAsync();
-            return Ok(result);
-        }
+        [HttpGet("{lineId:int}/alerts")]
+        public async Task<ActionResult<IReadOnlyList<AlertDto>>> GetAlerts(int lineId) =>
+            Ok(await _alerts.GetAlertsAsync(User, status: null, lineId));
     }
-
 }
-

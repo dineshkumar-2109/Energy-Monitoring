@@ -1,94 +1,73 @@
-﻿using EnergySaver.Data;
-using EnergySaver.DTO;
+using EnergySaver.Dtos;
+using EnergySaver.Errors;
 using EnergySaver.Models;
 using EnergySaver.Repositories.Interfaces;
 using EnergySaver.Services.Interfaces;
 
 namespace EnergySaver.Services
 {
-
-
     public class AlertRuleService : IAlertRuleService
     {
-        private readonly IAlertRuleRepository _repository;
+        private readonly IAlertRuleRepository _rules;
+        private readonly ILineRepository _lines;
 
-        public AlertRuleService(IAlertRuleRepository repository)
+        public AlertRuleService(IAlertRuleRepository rules, ILineRepository lines)
         {
-            _repository = repository;
+            _rules = rules;
+            _lines = lines;
         }
 
-        public async Task<IEnumerable<object>> GetAllAsync()
+        public async Task<IReadOnlyList<AlertRuleDto>> GetAllAsync() =>
+            (await _rules.GetAllAsync()).Select(ToDto).ToList();
+
+        public async Task<AlertRuleDto> GetByIdAsync(int id) =>
+            ToDto(await _rules.GetByIdAsync(id) ?? throw new NotFoundException($"Alert rule {id} not found."));
+
+        public async Task<AlertRuleDto> CreateAsync(AlertRuleRequest request)
         {
-            var rules = await _repository.GetAllAsync();
-            return rules.Select(r => new {
-                r.RuleId,
-                r.LineId,
-                LineName = r.Line.LineName,
-                r.PeakThreshold,
-                r.DailyKwhThreshold,
-                r.Status
-            });
+            await ValidateAsync(request, existingRuleId: null);
+
+            var rule = new AlertRule();
+            Apply(rule, request);
+            await _rules.AddAsync(rule);
+            return ToDto(rule);
         }
 
-        public async Task<object?> GetByIdAsync(int id)
+        public async Task<AlertRuleDto> UpdateAsync(int id, AlertRuleRequest request)
         {
-            var rule = await _repository.GetByIdAsync(id);
-            if (rule == null) return null;
+            var rule = await _rules.GetByIdAsync(id) ?? throw new NotFoundException($"Alert rule {id} not found.");
+            await ValidateAsync(request, existingRuleId: id);
 
-            return new
-            {
-                rule.RuleId,
-                rule.LineId,
-                LineName = rule.Line.LineName,
-                rule.PeakThreshold,
-                rule.DailyKwhThreshold,
-                rule.Status
-            };
+            Apply(rule, request);
+            await _rules.UpdateAsync(rule);
+            return ToDto(rule);
         }
 
-        public async Task<object> AddAsync(AlertRule rule)
+        public async Task DeleteAsync(int id)
         {
-            var created = await _repository.AddAsync(rule);
-            return new
-            {
-                created.RuleId,
-                created.LineId,
-                LineName = created.Line.LineName,
-                created.PeakThreshold,
-                created.DailyKwhThreshold,
-                created.Status
-            };
+            var rule = await _rules.GetByIdAsync(id) ?? throw new NotFoundException($"Alert rule {id} not found.");
+            await _rules.DeleteAsync(rule);
         }
 
-        public async Task<object?> UpdateAsync(int id, AlertRule rule)
+        private async Task ValidateAsync(AlertRuleRequest request, int? existingRuleId)
         {
-            var existing = await _repository.GetByIdAsync(id);
-            if (existing == null) return null;
-
-            existing.LineId = rule.LineId;
-            existing.PeakThreshold = rule.PeakThreshold;
-            existing.DailyKwhThreshold = rule.DailyKwhThreshold;
-            existing.Status = rule.Status;
-
-            var updated = await _repository.UpdateAsync(existing);
-            return new
-            {
-                updated.RuleId,
-                updated.LineId,
-                LineName = updated.Line.LineName,
-                updated.PeakThreshold,
-                updated.DailyKwhThreshold,
-                updated.Status
-            };
+            if (!await _lines.ExistsAsync(request.LineId))
+                throw new BadRequestException($"Line {request.LineId} does not exist.");
+            if (await _rules.ExistsForLineAsync(request.LineId, existingRuleId))
+                throw new ConflictException("This line already has an alert rule. Edit the existing rule instead.");
+            if (request.PeakHourlyThresholdKwh > request.DailyThresholdKwh)
+                throw new BadRequestException("The hourly peak threshold cannot be higher than the daily threshold.");
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        private static void Apply(AlertRule rule, AlertRuleRequest request)
         {
-            return await _repository.DeleteAsync(id);
+            rule.LineId = request.LineId;
+            rule.PeakHourlyThresholdKwh = request.PeakHourlyThresholdKwh;
+            rule.DailyThresholdKwh = request.DailyThresholdKwh;
+            rule.Status = request.Status;
         }
+
+        private static AlertRuleDto ToDto(AlertRule r) =>
+            new(r.AlertRuleId, r.LineId, r.Line?.LineName ?? string.Empty, r.PeakHourlyThresholdKwh, r.DailyThresholdKwh, r.Status);
     }
-
-
-
-
 }

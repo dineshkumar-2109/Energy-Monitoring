@@ -1,125 +1,148 @@
+import { useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Eye, EyeOff, Zap, Activity, BellRing, ShieldCheck, AlertCircle } from "lucide-react";
+import { useAuth } from "../Context/auth";
+import { getErrorMessage } from "../Helpers/api";
+import { Button } from "../Components/ui/Button";
+import { Field, Input } from "../Components/ui/Form";
+import { FullPageSpinner } from "../Components/ui/Feedback";
 
-import { useNavigate, Link } from "react-router-dom";
-import { useState, useContext } from "react";
-import api from "../Helpers/api";
-import { UserContext } from "../Context/UserContext";
-import { Underline } from "lucide-react";
+const FEATURES = [
+  { icon: Activity, title: "Live consumption", text: "Hourly kWh for every production line and meter." },
+  { icon: BellRing, title: "Smart alerts", text: "Get notified when a line breaks its peak or daily limit." },
+  { icon: ShieldCheck, title: "Role-based access", text: "Admins, line managers and employees each see what they need." },
+];
 
-function LoginPage() {
-  const { setUser } = useContext(UserContext);
+export default function LoginPage() {
+  const { user, status, login } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [emailError, setEmailError] = useState("");
-  const [passwordError, setPasswordError] = useState("");
-  const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  // ✅ Email validation
-  const validateEmail = (value) => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(value)) {
-      setEmailError("Please enter a valid email address.");
-    } else {
-      setEmailError("");
-    }
-  };
+  if (status === "loading") return <FullPageSpinner />;
+  if (user) return <Navigate to="/dashboard" replace />;
 
-  // ✅ Password validation
-  const validatePassword = (value) => {
-    const passwordRegex = /^(?=.*[!@#$%^&*(),.?":{}|<>])[A-Z][A-Za-z\d!@#$%^&*(),.?":{}|<>]*$/;
-    if (!passwordRegex.test(value)) {
-      setPasswordError("Password must start with uppercase and contain a special character.");
-    } else {
-      setPasswordError("");
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!email.trim() || !password) {
+      setError("Enter your email and password.");
+      return;
     }
-  };
-  //Login API
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    if (emailError || passwordError) return; // prevent submit if invalid
+    setSubmitting(true);
     try {
-      const response = await api.post("/User/login", { email, password });
-      console.log(response.data);
-
-      setUser({
-        name: response.data.userName,
-        role: response.data.role,
-        id: response.data.id
-      });
-      navigate("/");
+      await login(email.trim(), password);
+      navigate(location.state?.from?.pathname ?? "/dashboard", { replace: true });
     } catch (err) {
-      setPasswordError(err.response?.data?.message || "Login failed. Please try again.");
+      setError(getErrorMessage(err, "Sign in failed. Please try again."));
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex h-screen bg-gradient-to-tr from-gray-50 via-blue-100 to-blue-200 items-center justify-center">
-      <div className="bg-white/80 backdrop-blur-xl border border-gray-200 rounded-2xl shadow-xl w-full max-w-md p-10">
-        {/* Branding */}
-        <h2 className="text-4xl font-extrabold text-blue-900 text-center mb-2 tracking-tight">
-          PowerPulse
-        </h2>
-        <p className="text-gray-600 text-center mb-8">
-          Sign in to access your dashboard
-        </p>
+    <div className="grid min-h-screen lg:grid-cols-2">
+      {/* Brand panel */}
+      <div className="relative hidden overflow-hidden bg-slate-900 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div
+          className="absolute inset-0 opacity-[0.07]"
+          style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "24px 24px" }}
+          aria-hidden
+        />
+        <div className="absolute -top-32 -right-32 size-96 rounded-full bg-brand-600/30 blur-3xl" aria-hidden />
+        <div className="absolute -bottom-40 -left-20 size-96 rounded-full bg-cyan-500/20 blur-3xl" aria-hidden />
 
-        {/* Form */}
-        <form className="space-y-6" onSubmit={handleSubmit}>
-          {/* Email */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-            <input
-              type="email"
-              className={`w-full rounded-lg border px-4 py-2 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${emailError ? "border-red-400" : "border-gray-300"
-                }`}
-              placeholder="xyz@powerpulse.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              onBlur={(e) => validateEmail(e.target.value)}
-            />
-            {emailError && <p className="text-red-600 text-sm mt-1">{emailError}</p>}
-          </div>
-
-          {/* Password */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
-            <input
-              type="password"
-              className={`w-full rounded-lg border px-4 py-2 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${passwordError ? "border-red-400" : "border-gray-300"
-                }`}
-              placeholder="Enter your password"
-              minLength={8}
-              maxLength={12}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onBlur={(e) => validatePassword(e.target.value)}
-            />
-            {passwordError && <p className="text-red-600 text-sm mt-1">{passwordError}</p>}
-          </div>
-
-          {/* Button */}
-          <button
-            type="submit"
-            className="w-full py-3 rounded-lg bg-gradient-to-r from-blue-700 to-blue-500 text-white font-semibold shadow-md hover:from-blue-600 hover:to-blue-400 transition"
-          >
-            Login
-          </button>
-
-
-          {/* Extra links */}
-
-        </form>
-        <div className="mt-2 text-center">
-          <Link
-            to="/about"
-            className="text-gray-800 underline underline-offset-4 text-sm hover:text-blue-600 font-medium transition"
-          >
-            About Power Pulse
-          </Link>
+        <div className="relative flex items-center gap-2.5">
+          <span className="flex size-9 items-center justify-center rounded-lg bg-brand-600">
+            <Zap className="size-5 text-white" fill="currentColor" aria-hidden />
+          </span>
+          <span className="text-lg font-semibold text-white">PowerPulse</span>
         </div>
 
+        <div className="relative max-w-md">
+          <h1 className="text-4xl leading-tight font-semibold tracking-tight text-white">
+            Know where every kilowatt goes.
+          </h1>
+          <p className="mt-4 text-base text-slate-300">
+            Monitor energy use across your production lines, spot peaks early and act before costs climb.
+          </p>
+          <ul className="mt-10 space-y-5">
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/10">
+                  <Icon className="size-5 text-brand-300" aria-hidden />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-white">{title}</p>
+                  <p className="text-sm text-slate-400">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} PowerPulse</p>
+      </div>
+
+      {/* Form */}
+      <div className="flex items-center justify-center bg-white px-6 py-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-2.5 lg:hidden">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-brand-600">
+              <Zap className="size-5 text-white" fill="currentColor" aria-hidden />
+            </span>
+            <span className="text-lg font-semibold text-slate-900">PowerPulse</span>
+          </div>
+
+          <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Sign in</h2>
+          <p className="mt-1 text-sm text-slate-500">Use the account your administrator created for you.</p>
+
+          {error && (
+            <div role="alert" className="mt-6 flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-700 ring-1 ring-red-200">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {error}
+            </div>
+          )}
+
+          <form className="mt-6 space-y-5" onSubmit={handleSubmit} noValidate>
+            <Field label="Email">
+              {(p) => (
+                <Input {...p} type="email" autoComplete="email" placeholder="you@company.com"
+                  value={email} onChange={(e) => setEmail(e.target.value)} />
+              )}
+            </Field>
+
+            <Field label="Password">
+              {(p) => (
+                <div className="relative">
+                  <Input {...p} type={showPassword ? "text" : "password"} autoComplete="current-password"
+                    className="pr-10" value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              )}
+            </Field>
+
+            <Button type="submit" size="lg" className="w-full" loading={submitting}>
+              Sign in
+            </Button>
+          </form>
+
+          <p className="mt-8 text-center text-sm text-slate-500">
+            New to PowerPulse? <Link to="/about" className="font-medium text-brand-600 hover:text-brand-700">Learn more</Link>
+          </p>
+        </div>
       </div>
     </div>
   );
 }
-
-export default LoginPage;

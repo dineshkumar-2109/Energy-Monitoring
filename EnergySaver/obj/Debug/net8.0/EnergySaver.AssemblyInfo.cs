@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("EnergySaver")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+665a0f162097891781ed62a62d6a8e30b92f91b9")]
 [assembly: System.Reflection.AssemblyProductAttribute("EnergySaver")]
 [assembly: System.Reflection.AssemblyTitleAttribute("EnergySaver")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

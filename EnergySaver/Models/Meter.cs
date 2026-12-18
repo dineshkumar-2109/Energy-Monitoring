@@ -6,10 +6,13 @@ namespace EnergySaver.Models
     {
         [Key]
         public int MeterId { get; set; }
-        
-        public string MeterName { get; set; }
-        public int LineId { get; set; }
-        public Line Line { get; set; }
 
+        [Required, MaxLength(100)]
+        public string MeterName { get; set; } = string.Empty;
+
+        public int LineId { get; set; }
+        public Line Line { get; set; } = null!;
+
+        public ICollection<EnergyReading> Readings { get; set; } = new List<EnergyReading>();
     }
 }

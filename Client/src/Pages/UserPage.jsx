@@ -1,343 +1,251 @@
-import { useContext, useEffect, useState } from "react";
-import api from "../Helpers/api";
-import { Users, ShieldCheck, UserCog, User } from "lucide-react";
-import StatCard from "../Components/StatCard";
-import { UserContext } from "../Context/UserContext";
+import { useMemo, useState } from "react";
+import { Plus, Search, Trash2, Users as UsersIcon } from "lucide-react";
+import api, { getErrorMessage } from "../Helpers/api";
+import { useApi } from "../Helpers/useApi";
+import { useAuth, ROLES } from "../Context/auth";
+import { formatDate, initials } from "../Helpers/format";
+import { PageHeader } from "../Components/PageHeader";
+import { Card } from "../Components/ui/Card";
+import { Button } from "../Components/ui/Button";
+import { Field, Input, Select, SegmentedControl } from "../Components/ui/Form";
+import { Modal, ConfirmDialog } from "../Components/ui/Modal";
+import { EmptyState, ErrorState, Skeleton } from "../Components/ui/Feedback";
+import { RoleBadge } from "../Components/ui/Badge";
+import { useToast } from "../Components/ui/toast-context";
 
-function UserPage() {
-    const {user}=useContext(UserContext)
-    const [users, setUsers] = useState([]);
-    const [emailError, setEmailError] = useState("");
-    const [passwordError, setPasswordError] = useState("");
-    //Get All users
-    useEffect(() => {
-        const fetchUsers = async () => {
-            try {
-                const result = await api.get("/User");
-                setUsers(result.data);
-                console.log(result.data); // result.data has the actual users
-            } catch (error) {
-                console.error("Error fetching users:", error);
-            }
-        };
-        if(user?.role==="Admin") fetchUsers();
-    }, []);
+const EMPTY = { userName: "", email: "", password: "", role: ROLES.Employee, lineIds: [] };
+const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
-    const [formData, setFormData] = useState({
-        userName: "",
-        email: "",
-        password: "",
-        roles: "Employee",
-    });
-
-
-    const [currentPage, setCurrentPage] = useState(1);
-    const usersPerPage = 6;
-
-    const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-    };
-    // Email Validation
-    const validateEmail = (value) => {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(value)) {
-            setEmailError("Please enter a valid email address.");
-        } else {
-            setEmailError("");
-        }
-    };
-
-    // Password validation
-    const validatePassword = (value) => {
-        const passwordRegex = /^(?=.*[!@#$%^&*(),.?":{}|<>])[A-Z][A-Za-z\d!@#$%^&*(),.?":{}|<>]*$/;
-        if (!passwordRegex.test(value)) {
-            setPasswordError("Password must start with uppercase and contain a special character.");
-        } else {
-            setPasswordError("");
-        }
-    };
-    //API To create User
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        try {
-            const response = await api.post('/User/register', formData);
-            window.alert("Added Succesfully!");
-            console.log("User addition successful:", response.data);
-            setUsers([...users, formData]);
-            setFormData({ username: "", email: "", password: "", role: "Employee" });
-        }
-        catch (err) {
-            console.error("User addition failed:", err);
-        }
-
-
-    };
-    //Delete User
-    const handleDelete = (index, id) => {
-        const updatedUsers = [...users];
-        updatedUsers.splice(index, 1);
-        setUsers(updatedUsers);
-        console.log("Deleting user with ID:", id);
-        console.log(formData);
-        const deleteUser = async () => {
-            try {
-                const response = await api.delete(`/User/${id}`);
-                console.log("User deletion successful:", response.data);
-
-            }
-            catch (err) {
-                console.error("User deletion failed:", err);
-            }
-        }
-        deleteUser();
-    };
-    const totalUsers = users.length;
-    const adminCount = users.filter((u) => u.roles === "Admin").length;
-    const managerCount = users.filter((u) => u.roles === "Manager").length;
-    const employeeCount = users.filter((u) => u.roles === "Employee").length;
-
-    const roleBadge = (role) => {
-        const base = "px-2 py-1 rounded-full text-xs font-semibold";
-        if (role === "Manager") return `${base} bg-blue-100 text-blue-700`;
-        if (role === "Admin") return `${base} bg-green-100 text-green-700`;
-        return `${base} bg-yellow-100 text-yellow-700`;
-    };
-
-    // Pagination logic
-    const indexOfLastUser = currentPage * usersPerPage;
-    const indexOfFirstUser = indexOfLastUser - usersPerPage;
-    const currentUsers = users.slice(indexOfFirstUser, indexOfLastUser);
-    const totalPages = Math.ceil(users.length / usersPerPage);
-
-    return (
-        <div className="min-h-screen pt-16 bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100">
-            <div className="max-w-7xl mx-auto px-4 md:px-6 py-5 space-y-4">
-                {/* ✅ Stats Cards in required order: All Users → Admins → Managers → Employees */}
-                <div className="w-full mx-auto">
-                    <div className="flex flex-wrap gap-3 sm:gap-4">
-                        <StatCard
-                            icon={<Users className="w-4 h-4 sm:w-5 sm:h-5" />}
-                            label="All Users"
-                            value={totalUsers}
-                            color="blue"
-                        />
-                        <StatCard
-                            icon={<ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5" />}
-                            label="Admins"
-                            value={adminCount}
-                            color="purple"
-                        />
-                        <StatCard
-                            icon={<UserCog className="w-4 h-4 sm:w-5 sm:h-5" />}
-                            label="Managers"
-                            value={managerCount}
-                            color="emerald"
-                        />
-                        <StatCard
-                            icon={<User className="w-4 h-4 sm:w-5 sm:h-5" />}
-                            label="Employees"
-                            value={employeeCount}
-                            color="orange"
-                        />
-                    </div>
-                </div>
-
-                {/* Main layout */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                    {/* Users List - Modern Cards Grid */}
-                    <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-3 md:p-4">
-                        <div className="flex items-center justify-between mb-3">
-                            <div>
-                                <h2 className="text-sm sm:text-base font-semibold text-gray-800">
-                                    Users
-                                </h2>
-                                <p className="text-xs text-gray-500">
-                                    Showing {currentUsers.length} of {users.length}
-                                </p>
-                            </div>
-
-                            <span className="text-[11px] px-3 py-1 rounded-full bg-white border border-gray-200 text-gray-700 shadow-sm">
-                                Page {currentPage} / {totalPages}
-                            </span>
-                        </div>
-
-                        {/* Cards Grid */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                            {currentUsers.map((user, idx) => {
-                                const absoluteIndex = indexOfFirstUser + idx;
-
-                                return (
-                                    <div
-                                        key={user.id}
-                                        className="group bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition p-3"
-                                    >
-                                        {/* Top row */}
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="flex items-center gap-3 min-w-0">
-                                                {/* Avatar */}
-                                                <div className="w-9 h-9 rounded-lg bg-blue-600/10 text-blue-700 flex items-center justify-center font-semibold text-sm shrink-0">
-                                                    {(user.userName?.[0] || "U").toUpperCase()}
-                                                </div>
-
-                                                {/* Name + Email */}
-                                                <div className="min-w-0">
-                                                    <p className="text-sm font-semibold text-gray-900 truncate">
-                                                        {user.userName}
-                                                    </p>
-                                                    <p className="text-xs text-gray-500 truncate">
-                                                        {user.email}
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            {/* Index chip */}
-                                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 shrink-0">
-                                                #{absoluteIndex + 1}
-                                            </span>
-                                        </div>
-
-                                        {/* Bottom row */}
-                                        <div className="mt-3 flex items-center justify-between">
-                                            <span className={roleBadge(user.roles)}>{user.roles}</span>
-
-                                            <button
-                                                onClick={() => handleDelete(absoluteIndex, user.id)}
-                                                className="bg-red-600 text-white px-3 py-1 rounded-full hover:bg-red-700 transition text-xs font-medium"
-                                            >
-                                                Delete
-                                            </button>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        {/* Empty state */}
-                        {currentUsers.length === 0 && (
-                            <div className="text-center text-sm text-gray-500 py-8">
-                                No users found.
-                            </div>
-                        )}
-
-                        {/* Pagination */}
-                        <div className="mt-4 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3">
-                            <button
-                                disabled={currentPage === 1}
-                                onClick={() => setCurrentPage(currentPage - 1)}
-                                className={`px-3 py-1 rounded-full text-sm ${currentPage === 1
-                                    ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                                    : "bg-blue-600 text-white hover:bg-blue-700"
-                                    }`}
-                            >
-                                Prev
-                            </button>
-
-                            <span className="text-gray-700 text-sm">
-                                Page {currentPage} of {totalPages}
-                            </span>
-
-                            <button
-                                disabled={currentPage === totalPages}
-                                onClick={() => setCurrentPage(currentPage + 1)}
-                                className={`px-3 py-1 rounded-full text-sm ${currentPage === totalPages
-                                    ? "bg-gray-200 text-gray-500 cursor-not-allowed"
-                                    : "bg-blue-600 text-white hover:bg-blue-700"
-                                    }`}
-                            >
-                                Next
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Add User Form - Modern Compact */}
-                    <div className="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-200 p-3 md:p-4">
-                        <h2 className="text-base sm:text-lg font-semibold text-gray-700 mb-3">
-                            Add New User
-                        </h2>
-
-                        <form onSubmit={handleSubmit} className="space-y-3">
-                            <div>
-                                <label className="block text-[11px] sm:text-xs text-gray-600 mb-1">
-                                    Username
-                                </label>
-                                <input
-                                    type="text"
-                                    name="userName"
-                                    placeholder="Name"
-                                    value={formData.userName}
-                                    onChange={handleChange}
-                                    className="w-full border border-gray-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-[11px] sm:text-xs text-gray-600 mb-1">
-                                    Email
-                                </label>
-                                <input
-                                    type="email"
-                                    name="email"
-                                    placeholder="xyz@powerpulse.com"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    onBlur={(e) => validateEmail(e.target.value)}
-                                    className={`w-full border border-gray-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 ${emailError ? "border-red-400" : "border-gray-300"}`}
-                                    required
-                                />
-                                {emailError && <p className="text-red-600 text-sm mt-1">{emailError}</p>}
-                            </div>
-
-                            <div>
-                                <label className="block text-[11px] sm:text-xs text-gray-600 mb-1">
-                                    Password
-                                </label>
-                                <input
-                                    type="password"
-                                    name="password"
-                                    placeholder="password"
-                                    value={formData.password}
-                                    onChange={handleChange}
-                                    minLength={8}
-                                    maxLength={12}
-                                    onBlur={(e) => validatePassword(e.target.value)}
-                                    className={`w-full border border-gray-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 
-                                        ${passwordError ? "border-red-400" : "border-gray-300"}`}
-                                    required
-                                />
-                                {passwordError && <p className="text-red-600 text-sm mt-1">{passwordError}</p>}
-                            </div>
-
-                            <div>
-                                <label className="block text-[11px] sm:text-xs text-gray-600 mb-1">
-                                    Role
-                                </label>
-                                <select
-                                    name="roles"
-                                    value={formData.roles}
-                                    onChange={handleChange}
-                                    className="w-full border border-gray-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                >
-                                    <option value="Manager">Manager</option>
-                                    <option value="Admin">Admin</option>
-                                    <option value="Employee">Employee</option>
-                                </select>
-                            </div>
-
-                            <button
-                                type="submit"
-                                className="w-full bg-blue-600 text-white py-1.5 rounded-full hover:bg-blue-700 transition text-sm font-medium"
-                            >
-                                Add User
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
+function validate(f) {
+  const e = {};
+  if (f.userName.trim().length < 2) e.userName = "Enter the person's name.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = "Enter a valid email address.";
+  if (!PASSWORD_RULE.test(f.password)) e.password = "At least 8 characters with upper and lower case, a number and a symbol.";
+  if (f.role === ROLES.Manager && f.lineIds.length === 0) e.lineIds = "Assign at least one line to a manager.";
+  return e;
 }
 
+function CreateUserModal({ open, onClose, lines, onCreated }) {
+  const toast = useToast();
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const toggleLine = (id) =>
+    setForm((f) => ({ ...f, lineIds: f.lineIds.includes(id) ? f.lineIds.filter((x) => x !== id) : [...f.lineIds, id] }));
 
-export default UserPage;
+  const submit = async (e) => {
+    e.preventDefault();
+    const v = validate(form);
+    setErrors(v);
+    if (Object.keys(v).length) return;
+    setSaving(true);
+    try {
+      const res = await api.post("/users", {
+        ...form,
+        userName: form.userName.trim(),
+        email: form.email.trim(),
+        lineIds: form.role === ROLES.Manager ? form.lineIds : [],
+      });
+      onCreated(res.data);
+      toast.success(`${res.data.userName} can now sign in.`);
+      onClose();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Add user"
+      description="Share the email and temporary password with the person securely."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button type="submit" form="user-form" loading={saving}>Create user</Button>
+        </>
+      }
+    >
+      <form id="user-form" onSubmit={submit} className="space-y-4" noValidate>
+        <Field label="Full name" required error={errors.userName}>
+          {(p) => <Input {...p} autoComplete="off" value={form.userName} onChange={set("userName")} />}
+        </Field>
+        <Field label="Email" required error={errors.email}>
+          {(p) => <Input {...p} type="email" autoComplete="off" value={form.email} onChange={set("email")} />}
+        </Field>
+        <Field label="Temporary password" required error={errors.password}
+          hint="At least 8 characters with upper and lower case, a number and a symbol.">
+          {(p) => <Input {...p} type="password" autoComplete="new-password" value={form.password} onChange={set("password")} />}
+        </Field>
+        <Field label="Role" required>
+          {(p) => (
+            <Select {...p} value={form.role} onChange={set("role")}>
+              <option value={ROLES.Employee}>Employee – view dashboard and alerts</option>
+              <option value={ROLES.Manager}>Manager – manage assigned lines</option>
+              <option value={ROLES.Admin}>Admin – full access</option>
+            </Select>
+          )}
+        </Field>
+
+        {form.role === ROLES.Manager && (
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium text-slate-700">Assigned lines <span className="text-red-500">*</span></legend>
+            <div className="grid max-h-44 grid-cols-1 gap-1 overflow-y-auto rounded-lg p-1 ring-1 ring-slate-200 sm:grid-cols-2">
+              {lines.map((l) => (
+                <label key={l.lineId} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50">
+                  <input type="checkbox" className="size-4 rounded border-slate-300 accent-brand-600"
+                    checked={form.lineIds.includes(l.lineId)} onChange={() => toggleLine(l.lineId)} />
+                  {l.lineName}
+                </label>
+              ))}
+              {lines.length === 0 && <p className="px-2 py-1.5 text-sm text-slate-500">No lines available.</p>}
+            </div>
+            {errors.lineIds && <p className="mt-1.5 text-xs text-red-600">{errors.lineIds}</p>}
+          </fieldset>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+export default function UserPage() {
+  const { user: me } = useAuth();
+  const toast = useToast();
+  const users = useApi("/users");
+  const lines = useApi("/lines");
+  const [role, setRole] = useState("All");
+  const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const lineName = useMemo(() => Object.fromEntries((lines.data ?? []).map((l) => [l.lineId, l.lineName])), [lines.data]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (users.data ?? []).filter((u) =>
+      (role === "All" || u.role === role) &&
+      (!q || u.userName.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)));
+  }, [users.data, role, query]);
+
+  const count = (r) => (users.data ?? []).filter((u) => r === "All" || u.role === r).length;
+
+  const confirmDelete = async () => {
+    setDeleteBusy(true);
+    try {
+      await api.delete(`/users/${deleting.id}`);
+      users.setData((list) => list.filter((u) => u.id !== deleting.id));
+      toast.success(`${deleting.userName} was removed.`);
+      setDeleting(null);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Users"
+        description="People who can sign in to PowerPulse and what they can access."
+        actions={<Button icon={Plus} onClick={() => setCreating(true)}>Add user</Button>}
+      />
+
+      <Card>
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 lg:flex-row lg:items-center lg:justify-between">
+          <SegmentedControl
+            label="Role"
+            value={role}
+            onChange={setRole}
+            options={["All", ROLES.Admin, ROLES.Manager, ROLES.Employee].map((r) => ({ value: r, label: r === "All" ? "All" : `${r}s`, count: count(r) }))}
+          />
+          <div className="relative lg:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <Input className="pl-9" placeholder="Search name or email…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search users" />
+          </div>
+        </div>
+
+        {lines.error && (
+          // Without the line list, Managers can't be assigned to lines.
+          <ErrorState message={`Couldn't load production lines: ${lines.error}`} onRetry={lines.reload} />
+        )}
+        {users.loading ? (
+          <div className="space-y-2 p-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+        ) : users.error ? (
+          <ErrorState message={users.error} onRetry={users.reload} />
+        ) : filtered.length === 0 ? (
+          <EmptyState icon={UsersIcon} title="No users found" message="Try a different filter." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs font-medium text-slate-500">
+                  <th scope="col" className="px-5 py-3 font-medium">User</th>
+                  <th scope="col" className="px-5 py-3 font-medium">Role</th>
+                  <th scope="col" className="px-5 py-3 font-medium">Lines</th>
+                  <th scope="col" className="px-5 py-3 font-medium">Added</th>
+                  <th scope="col" className="px-5 py-3"><span className="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((u) => (
+                  <tr key={u.id} className="hover:bg-slate-50/60">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+                          {initials(u.userName)}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-slate-900">
+                            {u.userName} {u.id === me.id && <span className="text-xs font-normal text-slate-400">(you)</span>}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">{u.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-3"><RoleBadge role={u.role} /></td>
+                    <td className="px-5 py-3 text-slate-600">
+                      {u.role === ROLES.Manager
+                        ? (u.lineIds.map((id) => lineName[id] ?? `#${id}`).join(", ") || "—")
+                        : <span className="text-slate-400">{u.role === ROLES.Admin ? "All lines" : "—"}</span>}
+                    </td>
+                    <td className="px-5 py-3 whitespace-nowrap text-slate-600">{formatDate(u.createdAt)}</td>
+                    <td className="px-5 py-3 text-right">
+                      {u.id !== me.id && (
+                        <Button size="icon-sm" variant="danger-ghost" icon={Trash2} aria-label={`Remove ${u.userName}`} onClick={() => setDeleting(u)} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+
+      {creating && (
+        <CreateUserModal
+          open
+          onClose={() => setCreating(false)}
+          lines={lines.data ?? []}
+          onCreated={(u) => users.setData((list) => [...list, u].sort((a, b) => a.userName.localeCompare(b.userName)))}
+        />
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        onConfirm={confirmDelete}
+        loading={deleteBusy}
+        title="Remove user?"
+        confirmLabel="Remove"
+        message={deleting && `${deleting.userName} (${deleting.email}) will lose access immediately. This can't be undone.`}
+      />
+    </>
+  );
+}

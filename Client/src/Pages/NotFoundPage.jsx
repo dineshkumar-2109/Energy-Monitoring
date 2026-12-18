@@ -1,34 +1,18 @@
 import { Link } from "react-router-dom";
-const NotFoundPage = () => {
-  return (
-    <div className="min-h-screen bg-linear-to-tr from-blue-900 to-blue-300 flex items-center justify-center px-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center max-w-6xl w-full">
-        {/* Left: Illustration */}
-        <div className="flex justify-center">
-          <img
-            src="./NotFound.png" 
-            alt="NOT FOUND"
-            className="w-full max-w-md"
-          />
-        </div>
+import { Compass } from "lucide-react";
 
-        {/* Right: Error Message */}
-        <div className="text-white text-center md:text-left">
-          <h1 className="text-6xl font-bold mb-4">404</h1>
-          <h2 className="text-3xl font-semibold mb-2">Page Not Found</h2>
-          <p className="text-lg mb-6">
-            Oops, the page you're looking for doesn't exist.
-          </p>
-          <Link
-            to="/"
-            className="inline-block bg-blue-500 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded transition"
-          >
-            Return to Home
-          </Link>
-        </div>
-      </div>
+export default function NotFoundPage() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
+      <span className="flex size-14 items-center justify-center rounded-full bg-brand-50">
+        <Compass className="size-7 text-brand-600" aria-hidden />
+      </span>
+      <p className="mt-6 text-sm font-semibold text-brand-600">404</p>
+      <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900">Page not found</h1>
+      <p className="mt-2 max-w-md text-sm text-slate-500">The page you're looking for doesn't exist or has moved.</p>
+      <Link to="/" className="mt-6 inline-flex h-9 items-center rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700">
+        Back to PowerPulse
+      </Link>
     </div>
   );
-};
-
-export default NotFoundPage;
+}

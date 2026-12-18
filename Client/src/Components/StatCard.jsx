@@ -1,31 +1,37 @@
+import { Card } from "./ui/Card";
+import { Skeleton } from "./ui/Feedback";
+import { cn } from "./ui/cn";
 
+const iconTones = {
+  brand: "bg-brand-50 text-brand-600",
+  emerald: "bg-emerald-50 text-emerald-600",
+  amber: "bg-amber-50 text-amber-600",
+  red: "bg-red-50 text-red-600",
+  violet: "bg-violet-50 text-violet-600",
+  slate: "bg-slate-100 text-slate-600",
+};
 
-
-
-function StatCard({ icon, label, value, color }) {
-  const colorClasses = {
-    blue: 'from-blue-500 to-blue-600',
-    emerald: 'from-emerald-500 to-emerald-600',
-    purple: 'from-purple-500 to-purple-600',
-    orange: 'from-orange-500 to-orange-600'
-  };
-  const bgClass = colorClasses[color] || colorClasses.blue;
-
+// KPI tile: label, big number with unit, optional hint line.
+export function StatCard({ icon: Icon, label, value, unit, hint, tone = "brand", loading }) {
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-200 px-3 py-2.5 sm:px-3.5 sm:py-3 hover:shadow-md transition-shadow flex items-center gap-2.5 grow basis-full sm:basis-[calc(50%-0.75rem)] lg:basis-[calc(25%-0.75rem)]">
-      <div className={`shrink-0 inline-flex p-1.5 sm:p-2 rounded-md bg-gradient-to-br ${bgClass} text-white`}>
-        {icon}
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-medium text-slate-500">{label}</p>
+        {Icon && (
+          <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", iconTones[tone])}>
+            <Icon className="size-[18px]" aria-hidden />
+          </span>
+        )}
       </div>
-      <div className="min-w-0">
-        <p className="text-[11px] sm:text-xs text-gray-600 font-medium leading-tight truncate">
-          {label}
-        </p>
-        <p className="text-sm sm:text-base font-bold text-gray-900 leading-tight">
+      {loading ? (
+        <Skeleton className="mt-2 h-8 w-28" />
+      ) : (
+        <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 tabular">
           {value}
+          {unit && <span className="ml-1 text-sm font-medium text-slate-500">{unit}</span>}
         </p>
-      </div>
-    </div>
+      )}
+      {hint && <p className="mt-1 truncate text-xs text-slate-500">{hint}</p>}
+    </Card>
   );
 }
-
-export default StatCard;

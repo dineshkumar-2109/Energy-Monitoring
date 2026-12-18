@@ -1,165 +1,136 @@
-import React, { useState, useEffect } from "react";
-import {
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  Legend,
-  BarChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Bar,
-  LabelList,
-} from "recharts";
-import api from "../Helpers/api";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Zap, Activity, Gauge, BellRing, Trophy, Sigma, ArrowRight } from "lucide-react";
+import { useApi } from "../Helpers/useApi";
+import { useAuth } from "../Context/auth";
+import { formatKwh, formatNumber, formatPercent, formatRelative } from "../Helpers/format";
+import { PageHeader } from "../Components/PageHeader";
+import { StatCard } from "../Components/StatCard";
+import { Card, CardBody, CardHeader } from "../Components/ui/Card";
+import { SegmentedControl } from "../Components/ui/Form";
+import { EmptyState, ErrorState, Skeleton } from "../Components/ui/Feedback";
+import { AlertTypeBadge } from "../Components/ui/Badge";
+import { ChartOrTable, RankedBarChart, TrendChart } from "../Components/Charts";
 
-function Dashboard() {
-  const [period, setPeriod] = useState("Daily");
-  const periods = ["Daily", "Weekly", "Monthly"];
-  const [lineData, setLineData] = useState(null);
-  //Get Lines Consumption Data
-  useEffect(() => {
-    const fetchData = async () => {
-      let url;
-      if (period === "Daily") url = "/Lines/consumption/daily";
-      else if (period === "Weekly") url = "/Lines/consumption/thisweek";
-      else url = "/Lines/consumption/thismonth";
+const PERIODS = [
+  { value: "Day", label: "Today" },
+  { value: "Week", label: "This week" },
+  { value: "Month", label: "This month" },
+];
 
-      const res = await api.get(url);
-      
-      setLineData(res.data); // store everything in one state
-    };
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
 
-    fetchData();
-  }, [period]);
+export default function Dashboard() {
+  const { user } = useAuth();
+  const [period, setPeriod] = useState("Day");
+  const summary = useApi("/dashboard/summary");
+  const overview = useApi("/dashboard/consumption", { period });
+  const alerts = useApi("/alerts", { status: "Active" });
 
-  if (!lineData) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading...</p>
-        </div>
-      </div>
-    );
-  }
-  // Pie data for monthly
-  const pieData = lineData.lines.map(l => ({
-    name: l.lineName,
-    value: l.consumption,
-  }));
-
-  const PIE_COLORS = [
-    "#2563eb", "#60a5fa", "#93c5fd", "#fb923c", "#fca5a5",
-    "#34d399", "#a78bfa", "#f59e0b", "#10b981", "#ef4444"
-  ];
-
-  const chartKey = "consumption";
-  const chartTitle =
-    period === "Weekly"
-      ? "Weekly consumption (lines)"
-      : period === "Daily"
-        ? "Daily consumption (lines)"
-        : "Monthly consumption (lines)";
+  const periodLabel = PERIODS.find((p) => p.value === period).label.toLowerCase();
+  const s = summary.data;
+  const o = overview.data;
 
   return (
-    <section className="flex flex-col w-screen h-screen bg-neutral-50">
-      {/* Top navigation */}
-      <header className="flex flex-wrap items-center mt-2 justify-between px-6 py-4 bg-white shadow-sm">
-        <h1 className="text-xl md:text-2xl font-bold text-slate-800">Energy Dashboard</h1>
-        <nav className="flex gap-2 md:gap-4 mt-2 md:mt-0">
-          {periods.map(p => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={`px-3 md:px-4 py-2 rounded-lg font-medium transition-all duration-300
-                ${p === period ? "bg-blue-600 text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-blue-100"}
-              `}
-            >
-              {p}
-            </button>
-          ))}
-        </nav>
-      </header>
+    <>
+      <PageHeader
+        title={`${greeting()}, ${user.userName.split(" ")[0]}`}
+        description="Here's how your plant is using energy."
+        actions={<SegmentedControl label="Period" options={PERIODS} value={period} onChange={setPeriod} />}
+      />
 
-      {/* Main content */}
-      <main className="flex-1 p-4 md:p-4 grid grid-cols-12 gap-6">
-        {/* KPI cards */}
-        <aside className="col-span-12 lg:col-span-3 flex flex-col md:flex-row lg:flex-col gap-4">
-          <div className="flex-1 p-4 flex items-center justify-center bg-white rounded-xl shadow hover:shadow-md transition">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-500">Total {period} Consumption</h2>
-              <p className="mt-2 text-xl md:text-2xl font-bold text-blue-900">
-                {lineData.totalConsumption.toLocaleString()} kWh
-              </p>
-            </div>
-          </div>
-          <div className="flex-1 p-4 flex items-center justify-center bg-white rounded-xl shadow hover:shadow-md transition">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-500">Average {period} Consumption</h2>
-              <p className="mt-2 text-xl md:text-2xl font-bold text-blue-700">
-                {lineData.averageConsumption.toLocaleString()} kWh
-              </p>
-            </div>
-          </div>
-          <div className="flex-1 p-4 flex items-center justify-center bg-white rounded-xl shadow hover:shadow-md transition">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-500">Highest {period} Consumption</h2>
-              <p className="mt-2 text-xl md:text-2xl font-bold text-blue-500">
-                {lineData.peakConsumption.toLocaleString()} kWh
-              </p>
-              <p className="mt-1 text-xs text-black">({lineData.peakLineName})</p>
-            </div>
-          </div>
-        </aside>
+      {/* Today's KPIs */}
+      <section aria-label="Today" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={Zap} label="Energy used today" value={s ? formatNumber(s.todayKwh) : "—"} unit="kWh"
+          loading={summary.loading} hint={s && `${s.lineCount} production lines`} />
+        <StatCard icon={Activity} tone="violet" label="Demand variation" value={s ? formatPercent(s.demandVariationPercent) : "—"}
+          loading={summary.loading} hint="Gap between busiest and quietest hour" />
+        <StatCard icon={Gauge} tone="emerald" label="Meters" value={s ? s.activeMeters : "—"}
+          loading={summary.loading} hint="Installed across all lines" />
+        <StatCard icon={BellRing} tone={s?.activeAlerts ? "red" : "slate"} label="Open alerts" value={s ? s.activeAlerts : "—"}
+          loading={summary.loading} hint={s?.activeAlerts ? "Need attention" : "All clear"} />
+      </section>
 
-        {/* Chart area */}
-        <section className="col-span-12 lg:col-span-9 p-6 bg-white rounded-xl shadow-lg">
-          <h2 className="mb-4 text-lg font-semibold text-slate-700">{chartTitle}</h2>
-          <div className="w-full h-[360px]">
-            {period === "Monthly" ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius="70%"
-                    label={(entry) =>
-                      `${entry.name}: ${Math.round((entry.value / pieData.reduce((s, i) => s + i.value, 0)) * 100)}%`
-                    }
-                  >
-                    {pieData.map((_, i) => (
-                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(v) => `${v.toLocaleString()} kWh`} />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={lineData.lines} margin={{ top: 20, right: 16, left: 12, bottom: 60 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="lineName" angle={-20} textAnchor="end" height={60} />
-                  <YAxis tickFormatter={(v) => v.toLocaleString()} />
-                  <Tooltip formatter={(v) => `${v.toLocaleString()} kWh`} />
-                  <Legend />
-                  <Bar dataKey={chartKey} name={chartTitle} fill="#2563eb" barSize={30}>
-                    <LabelList dataKey={chartKey} position="top" formatter={(v) => v.toLocaleString()} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </section>
-      </main>
-    </section>
+      {summary.error && <Card className="mt-4"><ErrorState message={summary.error} onRetry={summary.reload} /></Card>}
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {/* Trend */}
+        <Card className="xl:col-span-2">
+          <CardHeader
+            title={`Consumption ${periodLabel}`}
+            description={period === "Day" ? "kWh per hour, all lines" : "kWh per day, all lines"}
+          />
+          <CardBody>
+            {overview.loading ? <Skeleton className="h-[280px] w-full" />
+              : overview.error ? <ErrorState message={overview.error} onRetry={overview.reload} />
+              : o.trend.length === 0 ? <EmptyState title="No readings yet" message={`No meter readings were recorded ${periodLabel}.`} />
+              : <TrendChart data={o.trend} hourly={period === "Day"} />}
+          </CardBody>
+        </Card>
+
+        {/* Period totals */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 xl:grid-cols-1">
+          <StatCard icon={Sigma} label={`Total ${periodLabel}`} value={o ? formatNumber(o.totalKwh) : "—"} unit="kWh" loading={overview.loading} />
+          <StatCard icon={Activity} tone="slate" label="Average per line" value={o ? formatNumber(o.averageKwhPerLine) : "—"} unit="kWh" loading={overview.loading} />
+          <StatCard icon={Trophy} tone="amber" label="Highest consuming line" value={o?.peakLine ? o.peakLine.lineName : "—"}
+            hint={o?.peakLine && formatKwh(o.peakLine.kwh)} loading={overview.loading} />
+        </div>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {/* Per line */}
+        <Card className="xl:col-span-2">
+          <CardHeader title="Consumption by line" description={`Total kWh ${periodLabel}`} />
+          <CardBody>
+            {overview.loading ? <Skeleton className="h-48 w-full" />
+              : overview.error ? null
+              : o.lines.length === 0 ? <EmptyState title="No lines configured" />
+              : (
+                <ChartOrTable
+                  chart={<RankedBarChart data={o.lines} nameKey="lineName" valueKey="kwh" />}
+                  rows={o.lines}
+                  rowKey="lineId"
+                  columns={[
+                    { key: "lineName", label: "Line" },
+                    { key: "kwh", label: "kWh", align: "right", render: (r) => formatNumber(r.kwh) },
+                    { key: "share", label: "Share", align: "right",
+                      render: (r) => (o.totalKwh ? formatPercent((r.kwh / o.totalKwh) * 100) : "—") },
+                  ]}
+                />
+              )}
+          </CardBody>
+        </Card>
+
+        {/* Open alerts */}
+        <Card>
+          <CardHeader
+            title="Open alerts"
+            actions={<Link to="/alerts" className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:text-brand-700">View all <ArrowRight className="size-3.5" /></Link>}
+          />
+          {alerts.loading ? (
+            <div className="space-y-3 p-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+          ) : alerts.error ? (
+            <ErrorState message={alerts.error} onRetry={alerts.reload} />
+          ) : alerts.data.length === 0 ? (
+            <EmptyState icon={BellRing} title="No open alerts" message="Every line is within its limits." />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {alerts.data.slice(0, 6).map((a) => (
+                <li key={a.alertId} className="flex items-center justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-900">{a.lineName}</p>
+                    <p className="text-xs text-slate-500">{formatKwh(a.triggeredValueKwh)} · {formatRelative(a.triggeredAt)}</p>
+                  </div>
+                  <AlertTypeBadge type={a.type} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </>
   );
 }
-export default Dashboard;
-

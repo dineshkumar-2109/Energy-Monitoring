@@ -1,113 +1,83 @@
-﻿using System;
-using System.ComponentModel.DataAnnotations;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
-using System.Threading.Tasks;
-using EnergySaver.DTO;
+using EnergySaver.Authorization;
+using EnergySaver.Dtos;
+using EnergySaver.Errors;
 using EnergySaver.Models;
-using EnergySaver.Repositories;
 using EnergySaver.Repositories.Interfaces;
 using EnergySaver.Services.Interfaces;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.IdentityModel.Tokens;
 
 namespace EnergySaver.Services
 {
     public class UserService : IUserService
     {
-        private readonly IUserRepository _userRepository;
+        private readonly IUserRepository _users;
+        private readonly ILineRepository _lines;
         private readonly IPasswordHasher<User> _passwordHasher;
-        private readonly IConfiguration _config;
+        private readonly TimeProvider _clock;
 
-        public UserService(IUserRepository userRepository, IPasswordHasher<User> passwordHasher, IConfiguration config)
+        public UserService(IUserRepository users, ILineRepository lines, IPasswordHasher<User> passwordHasher, TimeProvider clock)
         {
-            _userRepository = userRepository;
+            _users = users;
+            _lines = lines;
             _passwordHasher = passwordHasher;
-            _config = config;
-
-
+            _clock = clock;
         }
 
-        public async Task<User> RegisterAsync(RegisterDto registerDto)
+        public async Task<IReadOnlyList<UserDto>> GetAllAsync()
         {
-            // Check if user already exists
-            var existingUser = await _userRepository.GetUserByEmailAsync(registerDto.Email);
-            if (existingUser != null)
+            var users = await _users.GetAllAsync();
+            return users.Select(ToDto).ToList();
+        }
+
+        public async Task<UserDto> CreateAsync(CreateUserRequest request)
+        {
+            if (!Roles.IsValid(request.Role))
+                throw new BadRequestException($"Role must be one of: {string.Join(", ", Roles.All)}.");
+
+            var email = request.Email.Trim().ToLowerInvariant();
+            if (await _users.EmailExistsAsync(email))
+                throw new ConflictException("A user with this email already exists.");
+
+            var lineIds = request.LineIds?.Distinct().ToList() ?? new List<int>();
+            if (request.Role == Roles.Manager)
             {
-                throw new Exception("User already exists with this email.");
+                if (lineIds.Count == 0)
+                    throw new BadRequestException("Assign at least one line to a Manager.");
+
+                var existing = await _lines.GetExistingLineIdsAsync(lineIds);
+                var missing = lineIds.Except(existing).ToList();
+                if (missing.Count > 0)
+                    throw new BadRequestException($"Unknown line id(s): {string.Join(", ", missing)}.");
+            }
+            else
+            {
+                lineIds.Clear(); // only Managers are assigned to lines
             }
 
             var user = new User
             {
-                Id = Guid.NewGuid().ToString(),
-                UserName = registerDto.UserName,
-                Email = registerDto.Email,
-                // ⚠️Adding password seperately because Hash this in real apps!
-                Roles = registerDto.Roles,
-                CreatedAt = DateTime.UtcNow
+                UserName = request.UserName.Trim(),
+                Email = email,
+                Role = request.Role,
+                CreatedAt = _clock.GetUtcNow().UtcDateTime,
+                ManagedLines = lineIds.Select(id => new ManagerLine { LineId = id }).ToList()
             };
-            user.Password = _passwordHasher.HashPassword(user, registerDto.Password);
+            user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
 
-            return await _userRepository.AddUserAsync(user);
+            await _users.AddAsync(user);
+            return ToDto(user);
         }
 
-        public async Task<object?> ValidateUserAsync(LoginDto loginDto)
+        public async Task DeleteAsync(string id, string currentUserId)
         {
-            var user = await _userRepository.GetUserByEmailAsync(loginDto.Email);
-            if (user == null) return "user not found";
+            if (id == currentUserId)
+                throw new BadRequestException("You cannot delete your own account.");
 
-            var result = _passwordHasher.VerifyHashedPassword(user, user.Password, loginDto.Password);
-            if (result != PasswordVerificationResult.Success) return "wrong Password check again";
-
-            // ✅ Build claims
-            var claims = new[]
-            {
-                new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-                new Claim(JwtRegisteredClaimNames.Email, user.Email),
-                new Claim(ClaimTypes.Role, user.Roles) // FIX: use user.Roles instead of user.Role
-             };
-
-            // ✅ Create signing key & credentials
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]));
-            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-            // ✅ Build token
-            var token = new JwtSecurityToken(
-                issuer: _config["Jwt:Issuer"],
-                audience: _config["Jwt:Audience"],
-                claims: claims,
-                expires: DateTime.UtcNow.AddMonths(1),
-                signingCredentials: creds);
-
-            var tokenString = new JwtSecurityTokenHandler().WriteToken(token);
-
-            // ✅ Return token + details directly
-            return new
-            {
-                id=user.Id,
-                token = tokenString,
-                username = user.UserName,
-                roles = user.Roles // FIX: use user.Roles instead of user.Role
-            };
+            var user = await _users.GetByIdAsync(id) ?? throw new NotFoundException("User not found.");
+            await _users.DeleteAsync(user);
         }
-        public async Task<IEnumerable<User>> GetAllUsersAsync()
-        {
-            return await _userRepository.GetAllUsersAsync();
-        }
-        public async Task<bool> DeleteUserAsync(string id)
-        {
-            var user = await _userRepository.GetByIdAsync(id);
-            if (user == null)
-            {
-                return false;
-            }
-            await _userRepository.DeleteAsync(user);
-            return true;
-        }
-        public async Task<int?> GetLineForUserAsync(string userId)
-        {
-            return await _userRepository.GetLineIdByUserIdAsync(userId);
-        }
+
+        private static UserDto ToDto(User u) =>
+            new(u.Id, u.UserName, u.Email, u.Role, DateTime.SpecifyKind(u.CreatedAt, DateTimeKind.Utc), u.ManagedLines.Select(ml => ml.LineId).ToList());
     }
 }

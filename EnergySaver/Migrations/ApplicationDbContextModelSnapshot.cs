@@ -30,52 +30,55 @@ namespace EnergySaver.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AlertId"));
 
-                    b.Property<DateTime>("AlertTime")
-                        .HasColumnType("datetime2");
-
                     b.Property<int>("LineId")
                         .HasColumnType("int");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
-                    b.Property<decimal>("TriggeredValue")
+                    b.Property<DateTime>("TriggeredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("TriggeredValueKwh")
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("Type")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
 
                     b.HasKey("AlertId");
 
-                    b.HasIndex("LineId");
+                    b.HasIndex("LineId", "TriggeredAt");
 
                     b.ToTable("Alerts");
                 });
 
             modelBuilder.Entity("EnergySaver.Models.AlertRule", b =>
                 {
-                    b.Property<int>("RuleId")
+                    b.Property<int>("AlertRuleId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("RuleId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AlertRuleId"));
 
-                    b.Property<decimal>("DailyKwhThreshold")
+                    b.Property<decimal>("DailyThresholdKwh")
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<int>("LineId")
                         .HasColumnType("int");
 
-                    b.Property<decimal>("PeakThreshold")
+                    b.Property<decimal>("PeakHourlyThresholdKwh")
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
-                    b.HasKey("RuleId");
+                    b.HasKey("AlertRuleId");
 
                     b.HasIndex("LineId");
 
@@ -96,12 +99,12 @@ namespace EnergySaver.Migrations
                     b.Property<int>("MeterId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime>("TimeStamp")
+                    b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
 
                     b.HasKey("ReadingId");
 
-                    b.HasIndex("MeterId");
+                    b.HasIndex("MeterId", "Timestamp");
 
                     b.ToTable("EnergyReadings");
                 });
@@ -116,7 +119,8 @@ namespace EnergySaver.Migrations
 
                     b.Property<string>("LineName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("LineId");
 
@@ -125,11 +129,11 @@ namespace EnergySaver.Migrations
 
             modelBuilder.Entity("EnergySaver.Models.ManagerLine", b =>
                 {
-                    b.Property<int>("MLineId")
+                    b.Property<int>("ManagerLineId")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("MLineId"));
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ManagerLineId"));
 
                     b.Property<int>("LineId")
                         .HasColumnType("int");
@@ -138,7 +142,7 @@ namespace EnergySaver.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
-                    b.HasKey("MLineId");
+                    b.HasKey("ManagerLineId");
 
                     b.HasIndex("LineId");
 
@@ -160,7 +164,8 @@ namespace EnergySaver.Migrations
 
                     b.Property<string>("MeterName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("MeterId");
 
@@ -179,21 +184,27 @@ namespace EnergySaver.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
-                    b.Property<string>("Password")
+                    b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Roles")
+                    b.Property<string>("Role")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("UserName")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
 
                     b.ToTable("Users");
                 });
@@ -223,7 +234,7 @@ namespace EnergySaver.Migrations
             modelBuilder.Entity("EnergySaver.Models.EnergyReading", b =>
                 {
                     b.HasOne("EnergySaver.Models.Meter", "Meter")
-                        .WithMany()
+                        .WithMany("Readings")
                         .HasForeignKey("MeterId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -240,7 +251,7 @@ namespace EnergySaver.Migrations
                         .IsRequired();
 
                     b.HasOne("EnergySaver.Models.User", "User")
-                        .WithMany()
+                        .WithMany("ManagedLines")
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -253,12 +264,27 @@ namespace EnergySaver.Migrations
             modelBuilder.Entity("EnergySaver.Models.Meter", b =>
                 {
                     b.HasOne("EnergySaver.Models.Line", "Line")
-                        .WithMany()
+                        .WithMany("Meters")
                         .HasForeignKey("LineId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Line");
+                });
+
+            modelBuilder.Entity("EnergySaver.Models.Line", b =>
+                {
+                    b.Navigation("Meters");
+                });
+
+            modelBuilder.Entity("EnergySaver.Models.Meter", b =>
+                {
+                    b.Navigation("Readings");
+                });
+
+            modelBuilder.Entity("EnergySaver.Models.User", b =>
+                {
+                    b.Navigation("ManagedLines");
                 });
 #pragma warning restore 612, 618
         }

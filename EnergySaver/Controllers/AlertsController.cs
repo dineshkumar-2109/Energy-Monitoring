@@ -1,48 +1,37 @@
-﻿
-
-using EnergySaver.Services.Interfaces;
-using Microsoft.AspNetCore.Mvc;
+using EnergySaver.Authorization;
+using EnergySaver.Dtos;
 using EnergySaver.Models;
+using EnergySaver.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace EnergySaver.Controllers
 {
-   
-
+    // Alerts. Everyone can read (Managers only for their lines);
+    // Admins and the line's Manager can acknowledge or resolve.
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/alerts")]
     public class AlertsController : ControllerBase
     {
-        private readonly IAlertService _service;
+        private readonly IAlertService _alerts;
 
-        public AlertsController(IAlertService service)
+        public AlertsController(IAlertService alerts)
         {
-            _service = service;
+            _alerts = alerts;
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAllAlerts()
-        {
-            var alerts = await _service.GetAllAlertsAsync();
+        public async Task<ActionResult<IReadOnlyList<AlertDto>>> GetAlerts([FromQuery] AlertStatus? status, [FromQuery] int? lineId) =>
+            Ok(await _alerts.GetAlertsAsync(User, status, lineId));
 
-            if (alerts == null || !alerts.Any())
-                return NotFound(new { Message = "No alerts found" });
+        [HttpPatch("{alertId:int}/acknowledge")]
+        [Authorize(Policy = Policies.AdminOrManager)]
+        public async Task<ActionResult<AlertDto>> Acknowledge(int alertId) =>
+            Ok(await _alerts.UpdateStatusAsync(User, alertId, AlertStatus.Acknowledged));
 
-            return Ok(alerts);
-        }
-        [HttpGet("lineAlert/{lineId}")]
-        public async Task<IActionResult> GetAlertsByLineId(int lineId)
-        { 
-            var alerts = await _service.GetAlertsByLineIdAsync(lineId); 
-            if (alerts == null || !alerts.Any()) return NotFound( new { Message = $"No alerts found for LineId {lineId}" }); 
-            return Ok(alerts); 
-        }
-        [HttpPut("resolve/{alertId}")] 
-        public async Task<IActionResult> ResolveAlert(int alertId) 
-        { 
-            var success = await _service.ResolveAlertAsync(alertId); 
-            if (!success) return NotFound(new { Message = $"Alert with ID {alertId} not found" }); 
-            return Ok($"Alert {alertId} marked as Resolved"); 
-        }
+        [HttpPatch("{alertId:int}/resolve")]
+        [Authorize(Policy = Policies.AdminOrManager)]
+        public async Task<ActionResult<AlertDto>> Resolve(int alertId) =>
+            Ok(await _alerts.UpdateStatusAsync(User, alertId, AlertStatus.Resolved));
     }
-
 }

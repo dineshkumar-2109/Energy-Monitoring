@@ -1,23 +1,25 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Text.Json.Serialization;
-using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 
 namespace EnergySaver.Models
 {
+    // Thresholds that raise alerts for a line. One rule per line.
     public class AlertRule
     {
         [Key]
-        public int RuleId { get; set; }
-        public int LineId { get; set; }
-        [JsonIgnore]
-        [ValidateNever]
+        public int AlertRuleId { get; set; }
 
-        public Line Line { get; set; }
-        public string Status { get; set; }
+        public int LineId { get; set; }
+        public Line Line { get; set; } = null!;
+
+        public AlertRuleStatus Status { get; set; } = AlertRuleStatus.Active;
+
+        // Maximum kWh the whole line may use within one hour.
         [Column(TypeName = "decimal(18,4)")]
-        public Decimal PeakThreshold { get; set; }
+        public decimal PeakHourlyThresholdKwh { get; set; }
+
+        // Maximum kWh the whole line may use in one (UTC) day.
         [Column(TypeName = "decimal(18,4)")]
-        public Decimal DailyKwhThreshold { get; set; }
+        public decimal DailyThresholdKwh { get; set; }
     }
 }

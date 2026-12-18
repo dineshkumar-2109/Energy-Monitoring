@@ -1,6 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
-using System.Runtime.CompilerServices;
 
 namespace EnergySaver.Models
 {
@@ -8,13 +7,18 @@ namespace EnergySaver.Models
     {
         [Key]
         public int AlertId { get; set; }
-        public int LineId { get; set; }
-        public Line Line { get; set; }
 
+        public int LineId { get; set; }
+        public Line Line { get; set; } = null!;
+
+        public AlertType Type { get; set; }
+        public AlertStatus Status { get; set; } = AlertStatus.Active;
+
+        // The measured kWh value that broke the threshold.
         [Column(TypeName = "decimal(18,4)")]
-        public decimal TriggeredValue { get; set; }
-        public DateTime AlertTime { get; set; }
-        public string Type { get; set; }
-        public string Status { get; set; }
+        public decimal TriggeredValueKwh { get; set; }
+
+        // When the alert was raised, in UTC.
+        public DateTime TriggeredAt { get; set; }
     }
 }

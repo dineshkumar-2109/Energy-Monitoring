@@ -1,51 +1,50 @@
-import React from "react";
+import { Link } from "react-router-dom";
+import { Factory, ChevronRight, Gauge, BellRing } from "lucide-react";
+import { Card } from "./ui/Card";
+import { Badge } from "./ui/Badge";
+import { formatNumber } from "../Helpers/format";
 
-
-
-const LineCard = ({ lineName, peakConsumption, todayConsumption, meters, onDetails }) => {
+export function LineCard({ line }) {
+  const hasAlerts = line.activeAlerts > 0;
   return (
-    <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-50 to-slate-50 border border-blue-100/50 shadow-md hover:shadow-xl transition-all duration-300 hover:border-blue-200">
-      
-      {/* Hover overlay */}
-      <div className="absolute inset-0 bg-gradient-to-br from-blue-600/5 to-blue-400/5 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-      
-      <div className="relative p-3">
-        {/* Header */}
-        <h2 className="text-lg sm:text-xl font-bold text-gray-900 group-hover:text-blue-700 transition-colors mb-6 text-center">
-          {lineName}
-        </h2>
-
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-3 gap-2 mb-6">
-          {/* Peak Threshold */}
-          <div className="bg-white rounded-lg p-2 border border-gray-200 hover:border-blue-300 transition-all hover:shadow-md text-center">
-            <p className="text-xs text-gray-500 font-medium">Peak Consumption(kwh)</p>
-            <p className="text-sm sm:text-base font-bold text-blue-700 mt-1">{peakConsumption}</p>
+    <Link to={`/lines/${line.lineId}`} className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-brand-500">
+      <Card className="h-full p-5 transition-all group-hover:-translate-y-0.5 group-hover:border-brand-200 group-hover:shadow-md">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-slate-100 text-slate-600 group-hover:bg-brand-50 group-hover:text-brand-600">
+              <Factory className="size-5" aria-hidden />
+            </span>
+            <div>
+              <h3 className="font-semibold text-slate-900">{line.lineName}</h3>
+              <p className="flex items-center gap-1 text-xs text-slate-500">
+                <Gauge className="size-3.5" aria-hidden /> {line.meterCount} {line.meterCount === 1 ? "meter" : "meters"}
+              </p>
+            </div>
           </div>
-
-          {/* Daily Threshold */}
-          <div className="bg-white rounded-lg p-2 border border-gray-200 hover:border-blue-300 transition-all hover:shadow-md text-center">
-            <p className="text-xs text-gray-500 font-medium">Today Consumption(kwh)</p>
-            <p className="text-sm sm:text-base font-bold text-emerald-700 mt-1">{todayConsumption}</p>
-          </div>
-
-          {/* Meters */}
-          <div className="bg-white  rounded-lg p-3 pt-4 border border-gray-200 hover:border-blue-300 transition-all hover:shadow-md text-center">
-            <p className="text-xs text-gray-500 font-medium">Meters</p>
-            <p className="text-sm sm:text-base font-bold text-purple-700 mt-1">{meters}</p>
-          </div>
+          {hasAlerts
+            ? <Badge tone="danger" icon={BellRing}>{line.activeAlerts} open</Badge>
+            : <Badge tone="success">Normal</Badge>}
         </div>
 
-        {/* Action Button */}
-        <button
-          onClick={onDetails}
-          className="w-full py-2.5 rounded-lg font-semibold text-white text-sm bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 shadow-md hover:shadow-lg hover:scale-105 transition-all duration-200 active:scale-95"
-        >
-          View Details 
-        </button>
-      </div>
-    </div>
-  );
-};
+        <dl className="mt-5 grid grid-cols-2 gap-3">
+          <div className="rounded-lg bg-slate-50 px-3 py-2.5">
+            <dt className="text-xs text-slate-500">Today</dt>
+            <dd className="mt-0.5 text-lg font-semibold text-slate-900 tabular">
+              {formatNumber(line.todayKwh)} <span className="text-xs font-medium text-slate-500">kWh</span>
+            </dd>
+          </div>
+          <div className="rounded-lg bg-slate-50 px-3 py-2.5">
+            <dt className="text-xs text-slate-500">Peak hour</dt>
+            <dd className="mt-0.5 text-lg font-semibold text-slate-900 tabular">
+              {formatNumber(line.peakHourlyKwh)} <span className="text-xs font-medium text-slate-500">kWh</span>
+            </dd>
+          </div>
+        </dl>
 
-export default LineCard;
+        <p className="mt-4 flex items-center gap-1 text-sm font-medium text-brand-600">
+          View details <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </p>
+      </Card>
+    </Link>
+  );
+}

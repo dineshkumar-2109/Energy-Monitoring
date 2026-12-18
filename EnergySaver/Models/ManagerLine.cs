@@ -1,23 +1,17 @@
-﻿
-using System.ComponentModel.DataAnnotations;
-using System.ComponentModel.DataAnnotations.Schema;
-using EnergySaver.Models;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace EnergySaver.Models
 {
+    // Assigns a production line to a user with the Manager role.
     public class ManagerLine
     {
         [Key]
-        public int MLineId { get; set; }
+        public int ManagerLineId { get; set; }
 
-        // FK to Line (int)
-        
         public int LineId { get; set; }
-        public Line Line { get; set; } 
+        public Line Line { get; set; } = null!;
 
-        // FK to User (string)
-        
-        public string UserId { get; set; } 
-        public User User { get; set; } 
+        public string UserId { get; set; } = string.Empty;
+        public User User { get; set; } = null!;
     }
 }

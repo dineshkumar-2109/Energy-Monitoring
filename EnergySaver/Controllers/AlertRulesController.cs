@@ -1,69 +1,48 @@
-﻿using EnergySaver.DTO;
-using EnergySaver.Models;
+using EnergySaver.Authorization;
+using EnergySaver.Dtos;
 using EnergySaver.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EnergySaver.Controllers
 {
-
-
+    // Alert thresholds per line. Admins only.
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("api/alert-rules")]
+    [Authorize(Policy = Policies.AdminOnly)]
     public class AlertRulesController : ControllerBase
     {
-        private readonly IAlertRuleService _service;
+        private readonly IAlertRuleService _rules;
 
-        public AlertRulesController(IAlertRuleService service)
+        public AlertRulesController(IAlertRuleService rules)
         {
-            _service = service;
+            _rules = rules;
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetAll()
-        {
-            var rules = await _service.GetAllAsync();
-            return Ok(rules);
-        }
+        public async Task<ActionResult<IReadOnlyList<AlertRuleDto>>> GetAll() => Ok(await _rules.GetAllAsync());
 
-        [HttpGet("{id}")]
-        public async Task<IActionResult> GetById(int id)
-        {
-            var rule = await _service.GetByIdAsync(id);
-            if (rule == null) return NotFound(new { Message = "No Alert Found" });
-            return Ok(rule);
-        }
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<AlertRuleDto>> GetById(int id) => Ok(await _rules.GetByIdAsync(id));
 
         [HttpPost]
-        public async Task<IActionResult> Add([FromBody] AlertRule rule)
+        [ProducesResponseType<AlertRuleDto>(StatusCodes.Status201Created)]
+        public async Task<IActionResult> Create(AlertRuleRequest request)
         {
-            var created = await _service.AddAsync(rule);
-            return Ok(created);
+            var rule = await _rules.CreateAsync(request);
+            return CreatedAtAction(nameof(GetById), new { id = rule.AlertRuleId }, rule);
         }
 
-        [HttpPut("{id}")]
-        public async Task<IActionResult> Update(int id, [FromBody] AlertRule rule)
-        {
-            // enforce RuleId from URL
-            rule.RuleId = id;
+        [HttpPut("{id:int}")]
+        public async Task<ActionResult<AlertRuleDto>> Update(int id, AlertRuleRequest request) =>
+            Ok(await _rules.UpdateAsync(id, request));
 
-            var updated = await _service.UpdateAsync(id, rule);
-            if (updated == null) return NotFound(new { Message = "Alert rule does not exist" });
-
-            return Ok(updated);
-        }
-
-        [HttpDelete("{id}")]
+        [HttpDelete("{id:int}")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> Delete(int id)
         {
-            var deleted = await _service.DeleteAsync(id);
-            if (!deleted) return NotFound();
-
+            await _rules.DeleteAsync(id);
             return NoContent();
         }
-
     }
-
-
-
-
 }

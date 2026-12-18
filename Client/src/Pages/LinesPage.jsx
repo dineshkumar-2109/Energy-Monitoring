@@ -1,53 +1,56 @@
-import React, { useEffect, useState } from "react";
-import LineCard from "../Components/LineCard";
-import {useNavigate } from "react-router-dom";
-import api from "../Helpers/api";
-function LinesPage() {
-  
- 
-  const navigate=useNavigate();
-  const [linesData,setLinesData] = useState(null);
-  //Get Lines detils
-  useEffect(()=>{
-    const fetchLinesData = async () => {
-      const result=await api.get("/Energy/lines");
-      setLinesData(result.data);
+import { useMemo, useState } from "react";
+import { Factory, Search } from "lucide-react";
+import { useApi } from "../Helpers/useApi";
+import { useAuth, ROLES } from "../Context/auth";
+import { PageHeader } from "../Components/PageHeader";
+import { LineCard } from "../Components/LineCard";
+import { Card } from "../Components/ui/Card";
+import { Input } from "../Components/ui/Form";
+import { EmptyState, ErrorState, Skeleton } from "../Components/ui/Feedback";
 
-    }
-    fetchLinesData();
+export default function LinesPage() {
+  const { user } = useAuth();
+  const { data, loading, error, reload } = useApi("/lines");
+  const [query, setQuery] = useState("");
+  const isManager = user.role === ROLES.Manager;
 
-  },[])
-  
-  if (!linesData) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mx-auto mb-3"></div>
-          <p className="text-sm text-gray-600">Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-
+  const lines = useMemo(
+    () => (data ?? []).filter((l) => l.lineName.toLowerCase().includes(query.trim().toLowerCase())),
+    [data, query]
+  );
 
   return (
-    <div className="h-[100%] w-full mt-8">
-      {/* Line Cards  */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4">
-        {linesData.map((line) => (
-          <LineCard
-            key={line.lineId}
-            lineName={`Line ${line.lineId}`}
-            peakConsumption={line.peakReading?.toFixed(2)}
-            todayConsumption={line.totalConsumption?.toFixed(2)}
-            meters={line.meterCount}
-            onDetails={() => navigate(`/lines/${line.lineId}`)}
+    <>
+      <PageHeader
+        title={isManager ? "My lines" : "Production lines"}
+        description="Today's consumption and peak hour per line. Select a line for meter-level detail."
+        actions={
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+            <Input className="pl-9" placeholder="Search lines…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search lines" />
+          </div>
+        }
+      />
+
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-52 rounded-xl" />)}
+        </div>
+      ) : error ? (
+        <Card><ErrorState message={error} onRetry={reload} /></Card>
+      ) : lines.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={Factory}
+            title={query ? "No matching lines" : "No lines yet"}
+            message={query ? "Try a different search." : isManager ? "No lines are assigned to you. Ask an administrator." : "No production lines are configured."}
           />
-        ))}
-      </div>
-    </div>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {lines.map((line) => <LineCard key={line.lineId} line={line} />)}
+        </div>
+      )}
+    </>
   );
 }
-
-export default LinesPage;

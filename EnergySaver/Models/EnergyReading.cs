@@ -7,10 +7,14 @@ namespace EnergySaver.Models
     {
         [Key]
         public int ReadingId { get; set; }
+
         public int MeterId { get; set; }
-        public Meter Meter { get; set; }
+        public Meter Meter { get; set; } = null!;
+
         [Column(TypeName = "decimal(18,4)")]
         public decimal ConsumedKwh { get; set; }
-        public DateTime TimeStamp { get; set; }
+
+        // When the reading was taken, in UTC.
+        public DateTime Timestamp { get; set; }
     }
 }

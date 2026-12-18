@@ -1,39 +1,44 @@
-﻿using System;
+using EnergySaver.Data;
 using EnergySaver.Models;
 using EnergySaver.Repositories.Interfaces;
 using Microsoft.EntityFrameworkCore;
-using EnergySaver.Data;
 
 namespace EnergySaver.Repositories
 {
     public class AlertRepository : IAlertRepository
     {
-        private readonly ApplicationDbContext _context;
+        private readonly ApplicationDbContext _db;
 
-        public AlertRepository(ApplicationDbContext context)
+        public AlertRepository(ApplicationDbContext db)
         {
-            _context = context;
+            _db = db;
         }
 
-        public async Task<List<Alert>> GetAllAlertsAsync()
-        {
-            return await _context.Alerts
-                .Include(a => a.Line) // include Line details
+        public Task<List<Alert>> GetAsync(IReadOnlyCollection<int>? lineIds, AlertStatus? status, int? lineId) =>
+            _db.Alerts.AsNoTracking()
+                .Include(a => a.Line)
+                .Where(a => lineIds == null || lineIds.Contains(a.LineId))
+                .Where(a => status == null || a.Status == status)
+                .Where(a => lineId == null || a.LineId == lineId)
+                .OrderByDescending(a => a.TriggeredAt)
                 .ToListAsync();
-        }
-        public async Task<List<Alert>> GetAlertsByLineIdAsync(int lineId)
-        {
-            return await _context.Alerts.Include(a => a.Line) 
-                .Where(a => a.LineId == lineId) .ToListAsync(); 
-        }
-        public async Task<bool> ResolveAlertAsync(int alertId) 
-        { 
-            var alert = await _context.Alerts.FirstOrDefaultAsync(a => a.AlertId == alertId); 
-            if (alert == null) return false; alert.Status = "Resolved"; 
-            await _context.SaveChangesAsync(); return true;
-        }
 
+        public Task<Alert?> GetByIdAsync(int alertId) =>
+            _db.Alerts.Include(a => a.Line).FirstOrDefaultAsync(a => a.AlertId == alertId);
+
+        public Task<Dictionary<int, int>> CountActiveByLineAsync(IReadOnlyCollection<int>? lineIds = null) =>
+            _db.Alerts
+                .Where(a => a.Status == AlertStatus.Active)
+                .Where(a => lineIds == null || lineIds.Contains(a.LineId))
+                .GroupBy(a => a.LineId)
+                .Select(g => new { LineId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.LineId, x => x.Count);
+
+        public Task<bool> ExistsSinceAsync(int lineId, AlertType type, DateTime since) =>
+            _db.Alerts.AnyAsync(a => a.LineId == lineId && a.Type == type && a.TriggeredAt >= since);
+
+        public void Add(Alert alert) => _db.Alerts.Add(alert);
+
+        public Task SaveChangesAsync() => _db.SaveChangesAsync();
     }
-
-
 }

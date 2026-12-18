@@ -1,59 +1,50 @@
-﻿using System;
+using EnergySaver.Data;
 using EnergySaver.Models;
 using EnergySaver.Repositories.Interfaces;
-using EnergySaver.Data;
 using Microsoft.EntityFrameworkCore;
+
 namespace EnergySaver.Repositories
 {
-
-
     public class AlertRuleRepository : IAlertRuleRepository
     {
-        private readonly ApplicationDbContext _context;
+        private readonly ApplicationDbContext _db;
 
-        public AlertRuleRepository(ApplicationDbContext context)
+        public AlertRuleRepository(ApplicationDbContext db)
         {
-            _context = context;
+            _db = db;
         }
 
-        public async Task<IEnumerable<AlertRule>> GetAllAsync()
-        {
-            return await _context.AlertRules
-                .Include(r => r.Line) // eager load Line
+        public Task<List<AlertRule>> GetAllAsync() =>
+            _db.AlertRules.AsNoTracking().Include(r => r.Line).OrderBy(r => r.Line.LineName).ToListAsync();
+
+        public Task<List<AlertRule>> GetActiveAsync() =>
+            _db.AlertRules.AsNoTracking().Include(r => r.Line)
+                .Where(r => r.Status == AlertRuleStatus.Active)
                 .ToListAsync();
+
+        public Task<AlertRule?> GetByIdAsync(int id) =>
+            _db.AlertRules.Include(r => r.Line).FirstOrDefaultAsync(r => r.AlertRuleId == id);
+
+        public Task<bool> ExistsForLineAsync(int lineId, int? excludingRuleId = null) =>
+            _db.AlertRules.AnyAsync(r => r.LineId == lineId && (excludingRuleId == null || r.AlertRuleId != excludingRuleId));
+
+        public async Task AddAsync(AlertRule rule)
+        {
+            _db.AlertRules.Add(rule);
+            await _db.SaveChangesAsync();
+            await _db.Entry(rule).Reference(r => r.Line).LoadAsync();
         }
 
-        public async Task<AlertRule?> GetByIdAsync(int id)
+        public async Task UpdateAsync(AlertRule rule)
         {
-            return await _context.AlertRules
-                .Include(r => r.Line)
-                .FirstOrDefaultAsync(r => r.RuleId == id);
+            await _db.SaveChangesAsync();
+            await _db.Entry(rule).Reference(r => r.Line).LoadAsync();
         }
 
-        public async Task<AlertRule> AddAsync(AlertRule rule)
+        public async Task DeleteAsync(AlertRule rule)
         {
-            _context.AlertRules.Add(rule);
-            await _context.SaveChangesAsync();
-            return await GetByIdAsync(rule.RuleId); // return with Line included
-        }
-
-        public async Task<AlertRule> UpdateAsync(AlertRule rule)
-        {
-            _context.AlertRules.Update(rule);
-            await _context.SaveChangesAsync();
-            return await GetByIdAsync(rule.RuleId);
-        }
-
-        public async Task<bool> DeleteAsync(int id)
-        {
-            var rule = await _context.AlertRules.FindAsync(id);
-            if (rule == null) return false;
-
-            _context.AlertRules.Remove(rule);
-            await _context.SaveChangesAsync();
-            return true;
+            _db.AlertRules.Remove(rule);
+            await _db.SaveChangesAsync();
         }
     }
-
-
 }
